@@ -4,6 +4,7 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEq
 const SESSION_SECRET = process.env.SESSION_SECRET || '';
 const TOKEN_ENCRYPTION_KEY = process.env.TOKEN_ENCRYPTION_KEY || '';
 const ALLOWED_ORIGINS = new Set([...((process.env.ALLOWED_ORIGINS || 'https://merekwi.github.io').split(',').map(x => x.trim()).filter(Boolean)), 'https://6b254aea9192d7fc2e7b.appwrite.network']);
+function isAllowedOrigin(origin) { return ALLOWED_ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\.appwrite\.network$/.test(origin); }
 const sql = postgres(process.env.DATABASE_URL, { max: 3, idle_timeout: 20, connect_timeout: 10, prepare: false });
 let schemaPromise;
 

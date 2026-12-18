@@ -2,7 +2,6 @@ import postgres from 'postgres';
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const SESSION_SECRET = process.env.SESSION_SECRET || '';
-const PANEL_PASSWORD = process.env.PANEL_PASSWORD || '';
 const TOKEN_ENCRYPTION_KEY = process.env.TOKEN_ENCRYPTION_KEY || '';
 const ALLOWED_ORIGINS = new Set((process.env.ALLOWED_ORIGINS || 'https://merekwi.github.io').split(',').map(x => x.trim()).filter(Boolean));
 const sql = postgres(process.env.DATABASE_URL, { max: 3, idle_timeout: 20, connect_timeout: 10, prepare: false });
@@ -25,7 +24,7 @@ function readJson(request) {
   return request.json().catch(() => ({}));
 }
 function assertEnv() {
-  if (!SESSION_SECRET || !PANEL_PASSWORD || !/^[a-f0-9]{64}$/i.test(TOKEN_ENCRYPTION_KEY)) {
+  if (!SESSION_SECRET || !/^[a-f0-9]{64}$/i.test(TOKEN_ENCRYPTION_KEY)) {
     throw new Error('Backend secrets are not configured');
   }
 }
@@ -193,15 +192,7 @@ async function sendToChat(kind, message, origin) {
 async function handleApi(request, url, origin) {
   const path = url.pathname.replace(/\/+$/, '') || '/';
   if (path === '/health' && request.method === 'GET') return json({ ok: true, service: 'Pokazateli Assistent' }, 200, origin);
-  if (path === '/api/login' && request.method === 'POST') {
-    assertEnv();
-    const body = await readJson(request);
-    const provided = Buffer.from(String(body.password || ''));
-    const expected = Buffer.from(PANEL_PASSWORD);
-    if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) return json({ error: 'Неверный пароль.' }, 401, origin);
-    return json({ ok: true, token: createSession() }, 200, origin);
-  }
-  if (!isValidSession(request)) return json({ error: 'Сессия истекла. Войди снова.' }, 401, origin);
+  // Public panel: no password or browser session required.
   await ensureSchema();
 
   if (path === '/api/settings' && request.method === 'GET') {

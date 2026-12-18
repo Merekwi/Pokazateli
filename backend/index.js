@@ -165,7 +165,7 @@ function formatReport(body) {
     description,
     '━━━━━━━━━━━━━━━━━━━━',
     '✅ Запись добавлена в журнал тренировок',
-  ].join('\\n');
+  ].join('\n');
 }
 function formatSchedule(body) {
   const start = new Date(`${body.startDate}T12:00:00Z`);
@@ -186,7 +186,7 @@ function formatSchedule(body) {
       `📍 ${weekdays[day.getUTCDay()]} · ${d}.${m}`,
       `🏷️ ${type || 'Тренировка'}`,
       description ? `📝 ${description}` : '',
-    ].filter(Boolean).join('\\n'));
+    ].filter(Boolean).join('\n'));
   }
   if (!rows.length) throw new Error('Добавь хотя бы одну тренировку на неделю.');
   const last = new Date(start.getTime() + 6 * 86400000);
@@ -197,10 +197,10 @@ function formatSchedule(body) {
     '━━━━━━━━━━━━━━━━━━━━',
     `📅 Период: ${startLabel} – ${endLabel}`,
     '',
-    rows.join('\\n\\n'),
+    rows.join('\n\n'),
     '━━━━━━━━━━━━━━━━━━━━',
     '✅ Расписание добавлено',
-  ].join('\\n');
+  ].join('\n');
 }
 async function sendToChat(kind, message, origin) {
   if (message.length > 3900) throw new Error('Сообщение слишком длинное для Telegram. Сократи текст до 3900 символов.');

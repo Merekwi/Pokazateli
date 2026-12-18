@@ -8,7 +8,7 @@ const sql = postgres(process.env.DATABASE_URL, { max: 3, idle_timeout: 20, conne
 let schemaPromise;
 
 function corsHeaders(origin) {
-  const allowed = origin && ALLOWED_ORIGINS.has(origin) ? origin : 'https://merekwi.github.io';
+  const allowed = origin && isAllowedOrigin(origin) ? origin : 'https://merekwi.github.io';
   return {
     'Access-Control-Allow-Origin': allowed,
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
@@ -252,7 +252,7 @@ export default {
   async fetch(request) {
     const url = new URL(request.url);
     const origin = request.headers.get('origin') || '';
-    if (origin && !ALLOWED_ORIGINS.has(origin) && url.pathname !== '/telegram/webhook') return new Response('Origin not allowed', { status: 403 });
+    if (origin && !isAllowedOrigin(origin) && url.pathname !== '/telegram/webhook') return new Response('Origin not allowed', { status: 403 });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(origin) });
     if (url.pathname === '/telegram/webhook' && request.method === 'POST') {
       try { await ensureSchema(); return await handleWebhook(request); }

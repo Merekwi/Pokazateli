@@ -140,13 +140,13 @@ function helsinkiToday() {
     timeZone: 'Europe/Helsinki', year: 'numeric', month: '2-digit', day: '2-digit'
   }).formatToParts(new Date());
   const get = type => parts.find(x => x.type === type)?.value || '';
-  return \`${get("year")}-${get("month")}-${get("day")}\`;
+  return `${get("year")}-${get("month")}-${get("day")}`;
 }
 function parsePrivateReportDate(input) {
   const value = String(input || '').trim().toLowerCase();
   if (['сегодня', 'today'].includes(value)) return helsinkiToday();
   if (['вчера', 'yesterday'].includes(value)) {
-    const d = new Date(\`${helsinkiToday()}T12:00:00Z\`);
+    const d = new Date(`${helsinkiToday()}T12:00:00Z`);
     d.setUTCDate(d.getUTCDate() - 1);
     return d.toISOString().slice(0, 10);
   }
@@ -162,29 +162,29 @@ function parsePrivateReportDate(input) {
   const d = new Date(Date.UTC(year, month - 1, day));
   if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null;
   if (year < 2000 || year > 2100) return null;
-  return \`${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}\`;
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 async function authorizePrivateOwner(from) {
   if (!from?.id || from.is_bot) return false;
-  const rows = await sql\`SELECT telegram_user_id FROM pokazateli_bot_owner WHERE id = 1 LIMIT 1\`;
+  const rows = await sql`SELECT telegram_user_id FROM pokazateli_bot_owner WHERE id = 1 LIMIT 1`;
   if (rows[0]) return String(rows[0].telegram_user_id) === String(from.id);
   if (String(from.username || '').toLowerCase() !== 'merekwi') return false;
-  await sql\`INSERT INTO pokazateli_bot_owner (id, telegram_user_id, username)
-    VALUES (1, \${String(from.id)}, \${from.username || null})
-    ON CONFLICT (id) DO NOTHING\`;
-  const linked = await sql\`SELECT telegram_user_id FROM pokazateli_bot_owner WHERE id = 1 LIMIT 1\`;
+  await sql`INSERT INTO pokazateli_bot_owner (id, telegram_user_id, username)
+    VALUES (1, ${String(from.id)}, ${from.username || null})
+    ON CONFLICT (id) DO NOTHING`;
+  const linked = await sql`SELECT telegram_user_id FROM pokazateli_bot_owner WHERE id = 1 LIMIT 1`;
   return Boolean(linked[0] && String(linked[0].telegram_user_id) === String(from.id));
 }
 async function sendPrivateText(token, chatId, text) {
   return botApi(token, 'sendMessage', { chat_id: chatId, text });
 }
 async function beginPrivateReport(token, chatId, userId) {
-  await sql\`INSERT INTO pokazateli_bot_dialogs (telegram_user_id, step, draft_date, draft_type, draft_description, updated_at)
-    VALUES (\${String(userId)}, 'date', NULL, NULL, NULL, now())
+  await sql`INSERT INTO pokazateli_bot_dialogs (telegram_user_id, step, draft_date, draft_type, draft_description, updated_at)
+    VALUES (${String(userId)}, 'date', NULL, NULL, NULL, now())
     ON CONFLICT (telegram_user_id) DO UPDATE SET step = 'date', draft_date = NULL,
-      draft_type = NULL, draft_description = NULL, updated_at = now()\`;
+      draft_type = NULL, draft_description = NULL, updated_at = now()`;
   await sendPrivateText(token, chatId,
-    '🆕 Создаём новый отчёт о тренировке.\\n\\n1️⃣ Укажи дату тренировки.\\nНапример: 18.12.2026, 18.12 или «сегодня».');
+    '🆕 Создаём новый отчёт о тренировке.\n\n1️⃣ Укажи дату тренировки.\nНапример: 18.12.2026, 18.12 или «сегодня».');
 }
 async function handlePrivateMessage(message, token) {
   const chatId = message.chat.id;
@@ -201,16 +201,16 @@ async function handlePrivateMessage(message, token) {
   }
   const command = text.split(/\s+/)[0].split('@')[0].toLowerCase();
   if (command === '/start' || command === '/help') {
-    await sql\`DELETE FROM pokazateli_bot_dialogs WHERE telegram_user_id = \${userId}\`;
+    await sql`DELETE FROM pokazateli_bot_dialogs WHERE telegram_user_id = ${userId}`;
     await sendPrivateText(token, chatId,
-      '👋 Привет! Это личный помощник для журнала тренировок.\\n\\n' +
-      '📝 /report — создать новый отчёт.\\n' +
-      '❌ /cancel — отменить заполнение.\\n\\n' +
+      '👋 Привет! Это личный помощник для журнала тренировок.\n\n' +
+      '📝 /report — создать новый отчёт.\n' +
+      '❌ /cancel — отменить заполнение.\n\n' +
       'Отчёт будет отправлен в выбранную группу «Показатели» после твоего подтверждения.');
     return;
   }
   if (command === '/cancel' || ['отмена', 'отменить'].includes(text.toLowerCase())) {
-    await sql\`DELETE FROM pokazateli_bot_dialogs WHERE telegram_user_id = \${userId}\`;
+    await sql`DELETE FROM pokazateli_bot_dialogs WHERE telegram_user_id = ${userId}`;
     await sendPrivateText(token, chatId, '↩️ Создание отчёта отменено.');
     return;
   }
@@ -219,8 +219,8 @@ async function handlePrivateMessage(message, token) {
     return;
   }
 
-  const sessions = await sql\`SELECT * FROM pokazateli_bot_dialogs
-    WHERE telegram_user_id = \${userId} AND updated_at > now() - interval '24 hours' LIMIT 1\`;
+  const sessions = await sql`SELECT * FROM pokazateli_bot_dialogs
+    WHERE telegram_user_id = ${userId} AND updated_at > now() - interval '24 hours' LIMIT 1`;
   const session = sessions[0];
   if (!session) {
     await sendPrivateText(token, chatId, 'Чтобы добавить тренировку, напиши /report.');
@@ -232,9 +232,9 @@ async function handlePrivateMessage(message, token) {
       await sendPrivateText(token, chatId, '⚠️ Не распознал дату. Напиши ДД.ММ.ГГГГ, ДД.ММ или «сегодня».');
       return;
     }
-    await sql\`UPDATE pokazateli_bot_dialogs SET step = 'type', draft_date = \${date}, updated_at = now()
-      WHERE telegram_user_id = \${userId}\`;
-    await sendPrivateText(token, chatId, '2️⃣ Какой это был вид тренировки?\\nНапример: Теннис, силовая тренировка, функциональная тренировка.');
+    await sql`UPDATE pokazateli_bot_dialogs SET step = 'type', draft_date = ${date}, updated_at = now()
+      WHERE telegram_user_id = ${userId}`;
+    await sendPrivateText(token, chatId, '2️⃣ Какой это был вид тренировки?\nНапример: Теннис, силовая тренировка, функциональная тренировка.');
     return;
   }
   if (session.step === 'type') {
@@ -243,8 +243,8 @@ async function handlePrivateMessage(message, token) {
       await sendPrivateText(token, chatId, 'Напиши название тренировки чуть подробнее.');
       return;
     }
-    await sql\`UPDATE pokazateli_bot_dialogs SET step = 'description', draft_type = \${type}, updated_at = now()
-      WHERE telegram_user_id = \${userId}\`;
+    await sql`UPDATE pokazateli_bot_dialogs SET step = 'description', draft_type = ${type}, updated_at = now()
+      WHERE telegram_user_id = ${userId}`;
     await sendPrivateText(token, chatId, '3️⃣ Опиши, что делали на тренировке. Можно подробно, до 3500 символов.');
     return;
   }
@@ -254,12 +254,12 @@ async function handlePrivateMessage(message, token) {
       await sendPrivateText(token, chatId, 'Добавь немного больше деталей тренировки.');
       return;
     }
-    await sql\`UPDATE pokazateli_bot_dialogs SET step = 'confirm', draft_description = \${description}, updated_at = now()
-      WHERE telegram_user_id = \${userId}\`;
+    await sql`UPDATE pokazateli_bot_dialogs SET step = 'confirm', draft_description = ${description}, updated_at = now()
+      WHERE telegram_user_id = ${userId}`;
     const date = String(session.draft_date).slice(0, 10);
     const preview = formatReport({ date, type: session.draft_type, description });
     await sendPrivateText(token, chatId,
-      preview + '\\n\\n📨 Отправить этот отчёт в группу «Показатели»?\\nНапиши «ОТПРАВИТЬ» или «ОТМЕНА».');
+      preview + '\n\n📨 Отправить этот отчёт в группу «Показатели»?\nНапиши «ОТПРАВИТЬ» или «ОТМЕНА».');
     return;
   }
   if (session.step === 'confirm') {
@@ -269,15 +269,15 @@ async function handlePrivateMessage(message, token) {
         const date = String(session.draft_date).slice(0, 10);
         const formatted = formatReport({ date, type: session.draft_type, description: session.draft_description });
         const sent = await sendToChat('report', formatted, '');
-        await sql\`DELETE FROM pokazateli_bot_dialogs WHERE telegram_user_id = \${userId}\`;
-        await sendPrivateText(token, chatId, \`✅ Отчёт отправлен в группу «\${sent.chatTitle}».\`);
+        await sql`DELETE FROM pokazateli_bot_dialogs WHERE telegram_user_id = ${userId}`;
+        await sendPrivateText(token, chatId, `✅ Отчёт отправлен в группу «${sent.chatTitle}».`);
       } catch (error) {
-        await sendPrivateText(token, chatId, \`⚠️ Не удалось отправить отчёт: \${error?.message || 'ошибка сервера'}. Исправь проблему и напиши «ОТПРАВИТЬ» ещё раз или /cancel.\`);
+        await sendPrivateText(token, chatId, `⚠️ Не удалось отправить отчёт: ${error?.message || 'ошибка сервера'}. Исправь проблему и напиши «ОТПРАВИТЬ» ещё раз или /cancel.`);
       }
       return;
     }
     if (['нет', 'не отправлять'].includes(decision)) {
-      await sql\`DELETE FROM pokazateli_bot_dialogs WHERE telegram_user_id = \${userId}\`;
+      await sql`DELETE FROM pokazateli_bot_dialogs WHERE telegram_user_id = ${userId}`;
       await sendPrivateText(token, chatId, '↩️ Отчёт не отправлен.');
       return;
     }

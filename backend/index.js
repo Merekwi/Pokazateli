@@ -155,7 +155,17 @@ function formatReport(body) {
   const type = String(body.type || '').trim().slice(0, 80);
   const description = String(body.description || '').trim().slice(0, 3500);
   if (!type || !description) throw new Error('Заполни вид тренировки и описание.');
-  return `${date} ${type}:\n${description}`;
+  return [
+    '🆕 ДОБАВЛЕН НОВЫЙ ОТЧЁТ О ТРЕНИРОВКЕ',
+    '━━━━━━━━━━━━━━━━━━━━',
+    `📅 Дата: ${date}`,
+    `🏷️ Вид тренировки: ${type}`,
+    '',
+    '📝 Что делали:',
+    description,
+    '━━━━━━━━━━━━━━━━━━━━',
+    '✅ Запись добавлена в журнал тренировок',
+  ].join('\\n');
 }
 function formatSchedule(body) {
   const start = new Date(`${body.startDate}T12:00:00Z`);
@@ -172,13 +182,25 @@ function formatSchedule(body) {
     const weekdays = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
     const d = String(day.getUTCDate()).padStart(2, '0');
     const m = String(day.getUTCMonth() + 1).padStart(2, '0');
-    rows.push(`${weekdays[day.getUTCDay()]}, ${d}.${m}\n${type || 'Тренировка'}${description ? `\n${description}` : ''}`);
+    rows.push([
+      `📍 ${weekdays[day.getUTCDay()]} · ${d}.${m}`,
+      `🏷️ ${type || 'Тренировка'}`,
+      description ? `📝 ${description}` : '',
+    ].filter(Boolean).join('\\n'));
   }
   if (!rows.length) throw new Error('Добавь хотя бы одну тренировку на неделю.');
   const last = new Date(start.getTime() + 6 * 86400000);
   const startLabel = `${String(start.getUTCDate()).padStart(2,'0')}.${String(start.getUTCMonth()+1).padStart(2,'0')}`;
   const endLabel = `${String(last.getUTCDate()).padStart(2,'0')}.${String(last.getUTCMonth()+1).padStart(2,'0')}`;
-  return `РАСПИСАНИЕ НА НЕДЕЛЮ\n${startLabel} – ${endLabel}\n\n${rows.join('\n\n')}`;
+  return [
+    '🗓️ НОВОЕ РАСПИСАНИЕ ТРЕНИРОВОК',
+    '━━━━━━━━━━━━━━━━━━━━',
+    `📅 Период: ${startLabel} – ${endLabel}`,
+    '',
+    rows.join('\\n\\n'),
+    '━━━━━━━━━━━━━━━━━━━━',
+    '✅ Расписание добавлено',
+  ].join('\\n');
 }
 async function sendToChat(kind, message, origin) {
   if (message.length > 3900) throw new Error('Сообщение слишком длинное для Telegram. Сократи текст до 3900 символов.');

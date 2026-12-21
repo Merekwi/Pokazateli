@@ -291,8 +291,17 @@ async function handleWebhook(request) {
   const expected = webhookSecret();
   const a = Buffer.from(supplied);
   const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return new Response('Forbidden', { status: 403 });
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    console.error('[pokazateli webhook] Telegram secret header mismatch');
+    return new Response('Forbidden', { status: 403 });
+  }
   const update = await readJson(request);
+  console.info('[pokazateli webhook] Update received', {
+    updateId: update.update_id ?? null,
+    hasMessage: Boolean(update.message),
+    chatType: update.message?.chat?.type ?? null,
+    isPrivateCommand: Boolean(update.message?.chat?.type === 'private' && update.message?.text?.startsWith('/'))
+  });
   if (update.message?.chat?.type === 'private') {
     const settings = await currentSettings();
     if (settings?.bot_token_enc) {
@@ -405,6 +414,13 @@ async function handleApi(request, url, origin) {
   if (path === '/health' && request.method === 'GET') return json({ ok: true, service: 'Pokazateli Assistent' }, 200, origin);
   if (path === '/debug/webhook' && request.method === 'GET') {
     const { token } = await requireBot();
+    const webhookUrl = `${new URL(request.url).origin}/telegram/webhook`;
+    await botApi(token, 'setWebhook', {
+      url: webhookUrl,
+      secret_token: webhookSecret(),
+      allowed_updates: ['message','my_chat_member','channel_post'],
+      drop_pending_updates: false
+    });
     const webhook = await botApi(token, 'getWebhookInfo');
     return json({ ok: true, webhook: {
       url: webhook.url || '',

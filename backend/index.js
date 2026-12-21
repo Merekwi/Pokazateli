@@ -412,25 +412,6 @@ async function sendToChat(kind, message, origin) {
 async function handleApi(request, url, origin) {
   const path = url.pathname.replace(/\/+$/, '') || '/';
   if (path === '/health' && request.method === 'GET') return json({ ok: true, service: 'Pokazateli Assistent' }, 200, origin);
-  if (path === '/debug/webhook' && request.method === 'GET') {
-    const { token } = await requireBot();
-    const webhookUrl = `${new URL(request.url).origin}/telegram/webhook`;
-    await botApi(token, 'setWebhook', {
-      url: webhookUrl,
-      secret_token: webhookSecret(),
-      allowed_updates: ['message','my_chat_member','channel_post'],
-      drop_pending_updates: false
-    });
-    const webhook = await botApi(token, 'getWebhookInfo');
-    return json({ ok: true, webhook: {
-      url: webhook.url || '',
-      pending_update_count: webhook.pending_update_count ?? 0,
-      last_error_date: webhook.last_error_date ?? null,
-      last_error_message: webhook.last_error_message ?? null,
-      max_connections: webhook.max_connections ?? null,
-      allowed_updates: webhook.allowed_updates ?? []
-    } }, 200, origin);
-  }
   // Public panel: no password or browser session required.
   await ensureSchema();
 
@@ -455,6 +436,13 @@ async function handleApi(request, url, origin) {
   }
   if (path === '/api/chats/refresh' && request.method === 'POST') {
     const { token } = await requireBot();
+    const webhookUrl = `${new URL(request.url).origin}/telegram/webhook`;
+    await botApi(token, 'setWebhook', {
+      url: webhookUrl,
+      secret_token: webhookSecret(),
+      allowed_updates: ['message','my_chat_member','channel_post'],
+      drop_pending_updates: false
+    });
     const webhook = await botApi(token, 'getWebhookInfo');
     const chats = await sql`SELECT chat_id, title, chat_type, username, is_active, bot_status, added_at, last_seen_at FROM pokazateli_chats WHERE is_active = true ORDER BY title`;
     return json({ ok: true, chats, webhook: {

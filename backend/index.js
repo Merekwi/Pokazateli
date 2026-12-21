@@ -1,4 +1,4 @@
-import postgres from './node_modules/postgres/index.js';
+import postgres from 'postgres';
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const SESSION_SECRET = process.env.SESSION_SECRET || '';

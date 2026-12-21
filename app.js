@@ -1,7 +1,20 @@
 
 const API=String(window.POKAZATELI_API_BASE||'').replace(/\/$/,''),$=id=>document.getElementById(id);let settings={bot:{connected:false},chats:[],selectedChatId:null};const days=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
 function toast(s){const t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),2700)}function view(id){$('appView').classList.add('active')}function tab(t){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));['report','schedule','history','bot'].forEach(x=>$(x+'Tab').classList.toggle('active',x===t));if(t==='history')history();if(t==='bot')loadSettings()}
-async function api(path,opt={}){if(!API)throw Error('Адрес API ещё не настроен');const headers={'Content-Type':'application/json',...(opt.headers||{})};const r=await fetch(API+path,{...opt,headers}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Ошибка '+r.status);return d}
+async function api(path,opt={}){
+  if(!API)throw Error('Адрес API ещё не настроен');
+  const method=String(opt.method||'GET').toUpperCase();
+  const headers={'Accept':'application/json',...(opt.headers||{})};
+  if(opt.body!==undefined && !Object.keys(headers).some(k=>k.toLowerCase()==='content-type')) headers['Content-Type']='application/json';
+  let r;
+  try { r=await fetch(API+path,{...opt,method,headers,mode:'cors',credentials:'omit',cache:'no-store'}); }
+  catch(e) { throw Error('Не удаётся связаться с API. Проверь соединение и обнови страницу.'); }
+  const raw=await r.text();
+  let d={};
+  try { d=raw?JSON.parse(raw):{}; } catch { d={error:raw||'Сервер вернул непонятный ответ.'}; }
+  if(!r.ok)throw Error(d.error||'Ошибка сервера '+r.status);
+  return d;
+}
 function openApp(){view('appView');loadSettings()}document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 function localDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}function plus(s,n){const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return d}function short(s){const d=new Date(s+'T12:00:00');return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')}function dayname(s){return ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'][new Date(s+'T12:00:00').getDay()]}function monday(s){const d=new Date(s+'T12:00:00');d.setDate(d.getDate()-(d.getDay()+6)%7);return localDate(d)}$('reportDate').value=localDate(new Date());$('weekStart').value=monday(localDate(new Date()));
 function reportText(){return `🆕 ДОБАВЛЕН НОВЫЙ ОТЧЁТ О ТРЕНИРОВКЕ\n━━━━━━━━━━━━━━━━━━━━\n📅 Дата: ${short($('reportDate').value)}\n🏷️ Вид тренировки: ${$('reportType').value.trim()||'Не указан'}\n\n📝 Что делали:\n${$('reportDescription').value.trim()||'Описание тренировки'}\n━━━━━━━━━━━━━━━━━━━━\n✅ Запись добавлена в журнал тренировок`} function updateReport(){$('reportPreview').textContent=reportText()}['reportDate','reportType','reportDescription'].forEach(x=>$(x).oninput=updateReport);updateReport();$('clearReport').onclick=()=>{$('reportType').value='';$('reportDescription').value='';updateReport()};

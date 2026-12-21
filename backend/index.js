@@ -427,9 +427,16 @@ async function handleApi(request, url, origin) {
   }
   if (path === '/api/chats/refresh' && request.method === 'POST') {
     const { token } = await requireBot();
-    await botApi(token, 'getWebhookInfo');
+    const webhook = await botApi(token, 'getWebhookInfo');
     const chats = await sql`SELECT chat_id, title, chat_type, username, is_active, bot_status, added_at, last_seen_at FROM pokazateli_chats WHERE is_active = true ORDER BY title`;
-    return json({ ok: true, chats }, 200, origin);
+    return json({ ok: true, chats, webhook: {
+      url: webhook.url || '',
+      pending_update_count: webhook.pending_update_count ?? 0,
+      last_error_date: webhook.last_error_date ?? null,
+      last_error_message: webhook.last_error_message ?? null,
+      max_connections: webhook.max_connections ?? null,
+      allowed_updates: webhook.allowed_updates ?? []
+    } }, 200, origin);
   }
   if (path === '/api/chats/select' && request.method === 'POST') {
     const body = await readJson(request);

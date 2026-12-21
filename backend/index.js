@@ -4,7 +4,14 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEq
 const SESSION_SECRET = process.env.SESSION_SECRET || '';
 const TOKEN_ENCRYPTION_KEY = process.env.TOKEN_ENCRYPTION_KEY || '';
 const ALLOWED_ORIGINS = new Set([...((process.env.ALLOWED_ORIGINS || 'https://merekwi.github.io').split(',').map(x => x.trim()).filter(Boolean)), 'https://6b254aea9192d7fc2e7b.appwrite.network']);
-function isAllowedOrigin(origin) { return ALLOWED_ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\.appwrite\.network$/.test(origin); }
+function isAllowedOrigin(origin) {
+  // Always allow the canonical production GitHub Pages origin, even if an old
+  // ALLOWED_ORIGINS secret contains a stale value.
+  return origin === 'https://merekwi.github.io' ||
+    origin === 'https://6b254aea9192d7fc2e7b.appwrite.network' ||
+    ALLOWED_ORIGINS.has(origin) ||
+    /^https:\/\/[a-z0-9-]+\.appwrite\.network$/.test(origin);
+}
 const sql = postgres(process.env.DATABASE_URL, { max: 3, idle_timeout: 20, connect_timeout: 10, prepare: false });
 let schemaPromise;
 
@@ -256,7 +263,7 @@ async function handlePrivateMessage(message, token) {
     }
     await sql`UPDATE pokazateli_bot_dialogs SET step = 'confirm', draft_description = ${description}, updated_at = now()
       WHERE telegram_user_id = ${userId}`;
-    const date = String(session.draft_date).slice(0, 10);
+    const date = session.draft_date;
     const preview = formatReport({ date, type: session.draft_type, description });
     await sendPrivateText(token, chatId,
       preview + '\n\n📨 Отправить этот отчёт в группу «Показатели»?\nНапиши «ОТПРАВИТЬ» или «ОТМЕНА».');
@@ -266,7 +273,7 @@ async function handlePrivateMessage(message, token) {
     const decision = text.toLowerCase();
     if (['отправить', 'да', 'подтверждаю', '✅ отправить'].includes(decision)) {
       try {
-        const date = String(session.draft_date).slice(0, 10);
+        const date = session.draft_date;
         const formatted = formatReport({ date, type: session.draft_type, description: session.draft_description });
         const sent = await sendToChat('report', formatted, '');
         await sql`DELETE FROM pokazateli_bot_dialogs WHERE telegram_user_id = ${userId}`;
@@ -486,8 +493,19 @@ export default {
   async fetch(request) {
     const url = new URL(request.url);
     const origin = request.headers.get('origin') || '';
-    if (origin && !isAllowedOrigin(origin) && url.pathname !== '/telegram/webhook') return new Response('Origin not allowed', { status: 403 });
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(origin) });
+    // Handle browser preflight before any database work.
+    if (request.method === 'OPTIONS') {
+      if (origin && !isAllowedOrigin(origin)) {
+        console.warn('[pokazateli cors] Rejected origin', origin);
+        return new Response('Origin not allowed', { status: 403 });
+      }
+      return new Response(null, { status: 204, headers: corsHeaders(origin) });
+    }
+    if (origin && !isAllowedOrigin(origin) && url.pathname !== '/telegram/webhook') {
+      console.warn('[pokazateli cors] Rejected origin', origin);
+      return new Response('Origin not allowed', { status: 403, headers: corsHeaders('https://merekwi.github.io') });
+    }
+    console.info('[pokazateli request]', { method: request.method, path: url.pathname, origin: origin || 'none' });
     if (url.pathname === '/telegram/webhook' && request.method === 'POST') {
       try { await ensureSchema(); return await handleWebhook(request); }
       catch (error) { console.error('[pokazateli webhook]', error); return new Response('Webhook error', { status: 500 }); }

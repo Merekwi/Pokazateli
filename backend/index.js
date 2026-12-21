@@ -319,8 +319,23 @@ async function handleWebhook(request) {
   return new Response('ok', { status: 200 });
 }
 function formatDate(dateString) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateString || ''));
+  // PostgreSQL DATE may arrive as a JS Date or ISO timestamp depending on driver.
+  // Normalize both to YYYY-MM-DD before formatting the Telegram report.
+  let normalized = '';
+  if (dateString instanceof Date && !Number.isNaN(dateString.getTime())) {
+    normalized = dateString.toISOString().slice(0, 10);
+  } else {
+    const value = String(dateString || '').trim();
+    const iso = /^(\d{4}-\d{2}-\d{2})(?:$|T|\s)/.exec(value);
+    if (iso) normalized = iso[1];
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(normalized);
   if (!match) throw new Error('Укажи корректную дату.');
+  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
+    throw new Error('Укажи корректную дату.');
+  }
   return `${match[3]}.${match[2]}`;
 }
 function formatReport(body) {

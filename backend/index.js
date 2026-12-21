@@ -403,6 +403,18 @@ async function sendToChat(kind, message, origin) {
 async function handleApi(request, url, origin) {
   const path = url.pathname.replace(/\/+$/, '') || '/';
   if (path === '/health' && request.method === 'GET') return json({ ok: true, service: 'Pokazateli Assistent' }, 200, origin);
+  if (path === '/debug/webhook' && request.method === 'GET') {
+    const { token } = await requireBot();
+    const webhook = await botApi(token, 'getWebhookInfo');
+    return json({ ok: true, webhook: {
+      url: webhook.url || '',
+      pending_update_count: webhook.pending_update_count ?? 0,
+      last_error_date: webhook.last_error_date ?? null,
+      last_error_message: webhook.last_error_message ?? null,
+      max_connections: webhook.max_connections ?? null,
+      allowed_updates: webhook.allowed_updates ?? []
+    } }, 200, origin);
+  }
   // Public panel: no password or browser session required.
   await ensureSchema();
 
